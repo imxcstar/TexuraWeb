@@ -1,18 +1,162 @@
 <!doctype html>
 <html lang="zh-CN">
   <head>
+    <link rel="manifest" href="/manifest.webmanifest">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+    <meta name="theme-color" content="#0b0e10">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
     <meta name="color-scheme" content="light dark" />
     <meta name="description" content="Texura 本地 AI 工作台" />
     <title>Texura</title>
     <script src="/theme-init.js"></script>
-    <script type="module" crossorigin src="/assets/index-BczEsNA_.js"></script>
+    <script type="module" crossorigin src="/assets/index-CL8b-YVB.js"></script>
     <link rel="modulepreload" crossorigin href="/assets/_commonjsHelpers-CqkleIqs.js">
     <link rel="modulepreload" crossorigin href="/assets/react-vendor-CoDzfdOY.js">
     <link rel="stylesheet" crossorigin href="/assets/index-CASPdc5z.css">
+    <style>#texura-start {
+  --ink: #141c1a;
+  --muted: #576762;
+  --track: #dfe9e5;
+  --accent: #148064;
+  --surface: #fafbf9;
+  --glow: #caf7e661;
+  position: fixed;
+  inset: 0;
+  z-index: 2147483647;
+  box-sizing: border-box;
+  display: grid;
+  overflow: auto;
+  padding: max(24px, env(safe-area-inset-top)) 28px max(24px, env(safe-area-inset-bottom));
+  color: var(--ink);
+  background: radial-gradient(ellipse 480px 320px at 50% 42%, var(--glow), transparent), var(--surface);
+  font: 14px/1.6 var(--ds-font-family, system-ui, sans-serif);
+  text-align: center;
+}
+[data-ds-dark-theme] #texura-start {
+  --ink: #f1f8f5;
+  --muted: #a7b9b3;
+  --track: #293630;
+  --accent: #90efcf;
+  --surface: #0b0e10;
+  --glow: #1645365c;
+}
+#texura-start .launch-panel { margin: auto; width: min(100%, 320px); min-width: 0; }
+#texura-start img { display: block; margin: 0 auto; border-radius: 24%; box-shadow: 0 9px 22px #0928201f; }
+#texura-start h1 { font: 650 30px/1.2 var(--ds-font-family, system-ui, sans-serif); letter-spacing: -1.1px; margin: 16px 0 32px; }
+#texura-start .launch-status { display: flex; justify-content: space-between; align-items: center; gap: 6px; color: var(--muted); }
+#texura-start output { color: var(--accent); font-variant-numeric: tabular-nums; font-weight: 600; }
+#texura-start .launch-track { height: 5px; background: var(--track); margin: 11px 0; border-radius: 8px; overflow: hidden; }
+#texura-start i { display: block; height: 100%; border-radius: inherit; background: var(--accent); transition: width .22s ease; }
+#texura-start .launch-track:not([aria-valuenow]) i { width: 36%; animation: texura-slide 1.25s ease-in-out infinite; }
+#texura-start .launch-track[aria-valuenow] i {
+  background-image: linear-gradient(105deg, transparent 40%, #fff6, transparent 60%);
+  background-size: 250% 100%;
+  animation: texura-light 1.6s linear infinite;
+}
+#texura-start .launch-detail { min-height: 21px; margin: 0; color: var(--muted); font-size: 13px; text-align: left; overflow-wrap: anywhere; }
+#texura-start button { min-height: 44px; margin-top: 18px; padding: 10px 22px; font: inherit; font-weight: 600; border: 0; border-radius: 12px; background: var(--ink); color: var(--surface); cursor: pointer; }
+#texura-start[data-error] .launch-status { justify-content: center; color: var(--ink); font-size: 17px; font-weight: 600; margin-bottom: 10px; }
+#texura-start[data-error] .launch-track, #texura-start[data-error] output { display: none; }
+#texura-start[data-error] .launch-detail { text-align: center; white-space: pre-line; line-height: 1.8; }
+#texura-start details { margin-top: 12px; color: var(--muted); font-size: 13px; }
+#texura-start summary { padding: 10px; cursor: pointer; }
+#texura-start code { display: block; text-align: left; font-size: 12px; overflow-wrap: anywhere; }
+@keyframes texura-slide { from { transform: translateX(-100%); } to { transform: translateX(285%); } }
+@keyframes texura-light { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@media (prefers-reduced-motion: reduce) {
+  #texura-start .launch-track[role] i { animation: none; transition: none; }
+}
+</style>
   </head>
   <body>
+<main id="texura-start" aria-label="Texura 启动">
+  <div class="launch-panel">
+    <img src="/icon-512.png" width="68" height="68" alt="" />
+    <h1>Texura</h1>
+    <div class="launch-status">
+      <span role="status" aria-live="polite">正在加载工作台…</span>
+      <output aria-hidden="true"></output>
+    </div>
+    <div class="launch-track" role="progressbar" aria-label="工作台加载进度"><i></i></div>
+    <p class="launch-detail"></p>
+    <button type="button" hidden>重新加载</button>
+    <details hidden><summary>查看错误详情</summary><code></code></details>
+    <noscript>请启用 JavaScript 后重新加载。</noscript>
+  </div>
+</main>
+<script>// Run before the module graph so even a missing entry chunk leaves a retry button.
+(() => {
+  const panel = document.getElementById('texura-start');
+  const status = panel.querySelector('[role=status]');
+  const track = panel.querySelector('[role=progressbar]');
+  const detail = panel.querySelector('p');
+  const percent = panel.querySelector('output');
+  const retry = panel.querySelector('button');
+  const stages = {
+    page:'正在加载工作台…', service:'正在连接本地资源服务…', runtime:'正在准备运行环境…',
+    download:'正在加载引擎…', storage:'正在打开本地数据…', plugins:'正在初始化插件…', layout:'正在载入界面…',
+  };
+  let timer;
+  retry.onclick = () => location.reload();
+
+  function update({ stage, percent: value, count, total }) {
+    if (panel.hasAttribute('data-error')) return;
+    clearTimeout(timer);
+    retry.hidden = true;
+    status.textContent = value === 100 ? '正在启动本地引擎…' : stages[stage];
+    detail.textContent = total ? '已校验 ' + count + ' / ' + total + ' 个引擎文件' : '';
+    percent.textContent = value == null ? '' : value + '%';
+    if (value == null) track.removeAttribute('aria-valuenow');
+    else track.setAttribute('aria-valuenow', value);
+    track.firstElementChild.style.width = percent.textContent;
+    timer = setTimeout(() => {
+      detail.textContent = navigator.onLine ? '加载时间较长，请检查网络连接或重新加载。' : '网络已断开，请联网后重试。';
+      retry.hidden = false;
+    }, 25000);
+  }
+
+  function fail(reason) {
+    if (panel.hasAttribute('data-error')) return;
+    clearTimeout(timer);
+    panel.setAttribute('data-error', '');
+    status.setAttribute('role', 'alert');
+    status.textContent = '无法打开工作台';
+    const message = String(reason?.message || reason).replace(/^Error: /, '');
+    const file = message.match(/[\w.-]+\.wasm\b/)?.[0];
+    const network = /fetch|download|import|HTTP|module/i.test(message);
+    let hint = message;
+    if (!navigator.onLine && (file || network)) hint = '离线资源不完整，请联网后重试。';
+    else if (file) hint = '引擎文件加载失败，请检查网络连接后重试。';
+    else if (network) hint = '启动资源加载失败，请检查网络连接后重试。';
+    detail.textContent = file ? hint + '\n' + file : hint;
+    if (hint !== message) {
+      panel.querySelector('details').hidden = false;
+      panel.querySelector('code').textContent = message;
+    }
+    retry.hidden = false;
+  }
+
+  function onError(event) {
+    if (event.target instanceof HTMLScriptElement && event.target.type === 'module')
+      fail('无法加载入口脚本 ' + new URL(event.target.src).pathname);
+    else if (event.target instanceof HTMLLinkElement && event.target.rel === 'stylesheet')
+      fail('无法加载样式文件，请检查网络连接后重试。');
+    else if (event.error) fail(event.error);
+  }
+  window.addEventListener('error', onError, true);
+  window.texuraStartup = { update, fail, ready() {
+    clearTimeout(timer);
+    window.removeEventListener('error', onError, true);
+    panel.remove();
+    delete window.texuraStartup;
+  }};
+  update({ stage:'page' });
+})();
+</script>
     <div id="root"></div>
   </body>
 </html>
