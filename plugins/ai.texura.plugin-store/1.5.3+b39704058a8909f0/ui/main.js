@@ -358,10 +358,11 @@ export function activate(ctx) {
           h('button', { type:'submit', className:'tps-primary', disabled:locked }, '读取目录')),
         h('div', { className:'tps-list' }, online.map(item => h('article', { key:item.id, className:'tps-list-item' },
           h('div', { className:'tps-item-content' }, h('h3', null, item.name + ' · v' + item.version),
-            h('code', null, item.id), h('p', null, item.description))))));
+            h('code', null, item.id), h('p', null, item.description)),
+          ctx.plugins?.previewPackage && button('检查安装包',()=>act(()=>ctx.plugins.previewPackage(item)),{disabled:locked})))));
     }
 
-    const tabs = bundled ? [['installed', '预装插件', installed.length], ['web', '浏览 HTTP 目录', online.length]] : [['catalog', '发现插件', entries.length], ['installed', '已安装', snapshot?.installedError ? '!' : installed.length],
+    const tabs = bundled ? [['installed', '已安装', installed.length], ['web', '浏览 HTTP 目录', online.length]] : [['catalog', '发现插件', entries.length], ['installed', '已安装', snapshot?.installedError ? '!' : installed.length],
       ['downloads', '下载记录', downloads.length], ['sources', '仓库源', sources.length]];
     return h('section', { className: 'tps-root' },
       h('header', { className: 'tps-header' }, h('div', { className: 'tps-brand' },
@@ -396,7 +397,7 @@ export function activate(ctx) {
           h('div', { className: 'tps-hint' }, '部分仓库同步失败，其他仓库仍可正常使用。详情见“仓库源”。') : null,
         loading ? empty('store', '正在加载商店…', '') : !snapshot ? empty('store', '商店暂时不可用', '点击刷新重试。') :
           tab === 'web' ? renderWebCatalog() : tab === 'catalog' ? renderCatalog() : tab === 'installed' ? renderInstalled() : tab === 'downloads' ? renderDownloads() : renderSources(),
-        h('footer', { className: 'tps-footer' }, bundled ? '预装插件随 Web 版发布。HTTP 目录供浏览，需要来源允许跨域读取。' : '下载完成后可直接安装、更新或回退；支持在“已安装”中管理插件。')),
+        h('footer', { className: 'tps-footer' }, bundled ? '在“设置 → 插件”上传 browser 插件包。浏览 HTTP 目录需要来源允许跨域读取。' : '下载完成后可直接安装、更新或回退；支持在“已安装”中管理插件。')),
       editor ? h(ctx.dialogs.Modal, { open: true, title: editor.id ? '编辑仓库源' : '添加仓库源', width: 590,
         className: 'tps-modal', mobilePresentation: 'page', onClose: () => { if (!busy) setEditor(null); } },
       h('form', { onSubmit: (event) => { event.preventDefault(); void act(async () => {
